@@ -5,4 +5,4 @@
 2. Chuột phải → **Extract All…** để giải nén.
 3. Mở thư mục **RiFilmFilter**, chạy **RiFilmFilter.exe**.
    Nếu Windows báo "Windows protected your PC": bấm **More info** → **Run anyway**.
-4. App tự tải bản mới nhất trong nền, đóng app là cài xong.
+4. App tự tải bản mới nhất trong nền. Bấm **Khởi động lại ngay** để dùng luôn, hoặc lần sau mở app là đã có bản mới.
