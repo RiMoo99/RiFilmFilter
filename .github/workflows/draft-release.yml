@@ -12,20 +12,20 @@ concurrency: draft-release
 jobs:
   draft:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('release/version.txt') != '' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
       - name: Kiểm tra file
         id: v
         run: |
           set -euo pipefail
-          test -f release/version.txt || { echo "::error::Thiếu release/version.txt"; exit 1; }
+          if [ ! -f release/version.txt ]; then echo "Không có release/version.txt — bỏ qua."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           V=$(tr -d ' \r\n' < release/version.txt)
           test -f release/RiFilmFilter-update.zip || { echo "::error::Thiếu release/RiFilmFilter-update.zip"; exit 1; }
           ZV=$(unzip -p release/RiFilmFilter-update.zip update.json | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")
           if [ "$V" != "$ZV" ]; then echo "::error::version.txt ($V) khác phiên bản trong update.json ($ZV)"; exit 1; fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Tạo bản nháp
+        if: steps.v.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.version }}
