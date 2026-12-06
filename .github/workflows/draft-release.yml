@@ -1,0 +1,41 @@
+# Tạo BẢN NHÁP release khi release/version.txt thay đổi trên main.
+# Người dùng tự bấm Publish trên trang Releases — quy trình này không bao giờ công bố hay ghi đè bản đã Publish.
+name: Tạo bản nháp release
+on:
+  push:
+    branches: [main]
+    paths: ['release/version.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: draft-release
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('release/version.txt') != '' || github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm tra file
+        id: v
+        run: |
+          set -euo pipefail
+          test -f release/version.txt || { echo "::error::Thiếu release/version.txt"; exit 1; }
+          V=$(tr -d ' \r\n' < release/version.txt)
+          test -f release/RiFilmFilter-update.zip || { echo "::error::Thiếu release/RiFilmFilter-update.zip"; exit 1; }
+          ZV=$(unzip -p release/RiFilmFilter-update.zip update.json | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")
+          if [ "$V" != "$ZV" ]; then echo "::error::version.txt ($V) khác phiên bản trong update.json ($ZV)"; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Tạo bản nháp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v$V"
+          STATE=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo none)
+          if [ "$STATE" = "false" ]; then echo "::error::$TAG đã được Publish — không ghi đè. Hãy tăng số phiên bản."; exit 1; fi
+          if [ "$STATE" = "true" ]; then gh release delete "$TAG" --yes; fi   # nháp cũ cùng số → làm lại
+          NOTES=release/notes.md; [ -f "$NOTES" ] || NOTES=/dev/null
+          gh release create "$TAG" release/RiFilmFilter-update.zip --draft --title "$TAG" --notes-file "$NOTES" --target "$GITHUB_SHA"
+          echo "File trong bản nháp $TAG:"; gh release view "$TAG" --json assets -q '.assets[].name'
+          if [[ "$V" == 0.0.0* ]]; then gh release delete "$TAG" --yes; echo "Bản THỬ $TAG: đã tạo nháp + xoá — quy trình hoạt động."; fi
